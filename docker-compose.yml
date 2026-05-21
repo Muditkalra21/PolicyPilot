@@ -1,0 +1,57 @@
+services:
+  # ── Backend Service (FastAPI) ──
+  backend:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file: .env
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    volumes:
+      - ./chroma_db:/app/chroma_db
+      - ./logs:/app/logs
+      - ./api_uploads:/app/api_uploads
+    depends_on:
+      chromadb:
+        condition: service_healthy
+    networks:
+      - insure_net
+
+  # ── Frontend Service (React) ──
+  frontend:
+    build: ./frontend
+    ports:
+      - "80:80"
+    restart: unless-stopped
+    depends_on:
+      - backend
+    networks:
+      - insure_net
+
+  # ── Vector Database (ChromaDB) ──
+  chromadb:
+    image: chromadb/chroma:latest
+    ports:
+      - "8001:8000"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/heartbeat"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    volumes:
+      - ./chroma_db_data:/chroma/chroma
+    environment:
+      - IS_PERSISTENT=TRUE
+    networks:
+      - insure_net
+
+networks:
+  insure_net:
+    driver: bridge

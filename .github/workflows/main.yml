@@ -1,0 +1,33 @@
+name: Build and Deploy InsureAI (Production)
+
+on:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and Push Unified Image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/insureai:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+    # Note: For K8s deployment, see the k8s/ directory for manifests.
+    # Deployment is handled via Hugging Face Spaces sync or manual k8s apply.

@@ -1,0 +1,29 @@
+name: Keep HF Space Alive
+
+on:
+  schedule:
+    # Runs every 5 minutes to prevent HuggingFace Space from sleeping
+    - cron: "*/5 * * * *"
+  workflow_dispatch: # Allow manual trigger from GitHub Actions UI
+
+jobs:
+  ping:
+    name: Ping HuggingFace Space
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+
+    steps:
+      - name: Ping /health endpoint
+        run: |
+          echo "Pinging HF Space at ${{ secrets.HF_SPACE_URL }}"
+          STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" \
+            --max-time 30 \
+            "${{ secrets.HF_SPACE_URL }}/health")
+          echo "Response status: $STATUS"
+          if [ "$STATUS" -ge 200 ] && [ "$STATUS" -lt 400 ]; then
+            echo "✅ Space is alive (HTTP $STATUS)"
+          else
+            echo "⚠️ Space returned HTTP $STATUS — it may be starting up"
+            # Don't fail the workflow; cold starts can take time
+            exit 0
+          fi
